@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajaia Docs - Collaborative Document Workspace</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/editor.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- VIEW 1: DOCUMENT HUB -->
+    <div id="hubView">
+        <header class="app-header">
+            <div class="header-inner">
+                <div class="brand" onclick="app.showHub()">
+                    <div class="brand-icon">
+                        <i class="fa-solid fa-file-lines"></i>
+                    </div>
+                    <div class="brand-text">
+                        <h1>Ajaia Docs <span class="brand-badge">Internal</span></h1>
+                    </div>
+                </div>
+
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="hubSearchInput" placeholder="Search documents by title or content...">
+                </div>
+
+                <div class="user-switcher-container">
+                    <div class="user-pill" id="userPill" onclick="app.toggleUserMenu()">
+                        <img src="" alt="Avatar" class="user-avatar" id="currentAvatar">
+                        <div class="user-info">
+                            <span class="user-name" id="currentUserName">Alex Rivera</span>
+                            <span class="user-role-tag" id="currentUserRole">Engineering Lead</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-down" style="font-size: 0.75rem; color: var(--text-muted);"></i>
+                    </div>
+
+                    <!-- User Dropdown Menu -->
+                    <div class="dropdown-menu" id="userDropdown">
+                        <div class="dropdown-header">Switch Seeded Team Member</div>
+                        <div id="userOptionsList"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="hub-container">
+            <!-- Template Quick Start Bar -->
+            <section class="template-bar">
+                <div class="template-bar-header">
+                    <h2>Start a new document</h2>
+                    <button class="btn btn-secondary btn-sm" onclick="fileHandler.openImportModal(true)">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Upload File
+                    </button>
+                </div>
+                <div class="template-cards">
+                    <div class="template-card create-blank" onclick="app.createNewDocument('blank')">
+                        <div class="template-icon" style="color: var(--primary);">
+                            <i class="fa-solid fa-plus"></i>
+                        </div>
+                        <span class="template-title">Blank Document</span>
+                    </div>
+                    <div class="template-card" onclick="app.createNewDocument('spec')">
+                        <div class="template-icon" style="color: #6366f1;">
+                            <i class="fa-solid fa-clipboard-list"></i>
+                        </div>
+                        <span class="template-title">Project Spec</span>
+                    </div>
+                    <div class="template-card" onclick="app.createNewDocument('meeting')">
+                        <div class="template-icon" style="color: #059669;">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <span class="template-title">Meeting Notes</span>
+                    </div>
+                    <div class="template-card" onclick="app.createNewDocument('retro')">
+                        <div class="template-icon" style="color: #ea580c;">
+                            <i class="fa-solid fa-rotate-left"></i>
+                        </div>
+                        <span class="template-title">Sprint Retro</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Document List Section -->
+            <section>
+                <div class="doc-section-header">
+                    <div class="doc-tabs">
+                        <button class="tab-btn active" onclick="app.setFilter('all', this)">All Documents</button>
+                        <button class="tab-btn" onclick="app.setFilter('owned', this)">Owned by Me</button>
+                        <button class="tab-btn" onclick="app.setFilter('shared', this)">Shared with Me</button>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);" id="docCountLabel">
+                        Loading documents...
+                    </div>
+                </div>
+
+                <div class="doc-grid" id="docGrid">
+                    <!-- Dynamic Document Cards -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- VIEW 2: DOCUMENT EDITOR (GOOGLE DOCS CANVAS) -->
+    <div id="editorView" class="editor-layout" style="display: none;">
+        
+        <!-- Top Nav -->
+        <header class="editor-top-nav">
+            <div class="editor-title-container">
+                <button class="back-btn" title="Back to Documents" onclick="app.showHub()">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <input type="text" id="editorDocTitle" class="doc-title-input" value="Untitled Document" placeholder="Untitled Document">
+                <div class="save-status" id="saveStatus">
+                    <i class="fa-solid fa-cloud-check"></i>
+                    <span>All changes saved</span>
+                </div>
+            </div>
+
+            <!-- Presence & Actions -->
+            <div class="editor-actions">
+                <div class="presence-bar" id="presenceBar" title="Active Collaborators"></div>
+
+                <button class="btn btn-secondary btn-sm" onclick="fileHandler.openImportModal(false)" title="Import Content from File">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+
+                <button class="btn btn-secondary btn-sm" onclick="app.toggleDrawer('attachments')" title="Document Attachments">
+                    <i class="fa-solid fa-paperclip"></i> <span id="attachCountBadge">0</span>
+                </button>
+
+                <button class="btn btn-secondary btn-sm" onclick="app.toggleDrawer('comments')" title="Comments & Discussions">
+                    <i class="fa-solid fa-comment-dots"></i> <span id="commentsCountBadge">0</span>
+                </button>
+
+                <button class="btn btn-secondary btn-sm" onclick="app.toggleDrawer('versions')" title="Version History">
+                    <i class="fa-solid fa-clock-rotate-left"></i> History
+                </button>
+
+                <!-- Export Menu -->
+                <div style="position: relative; display: inline-block;">
+                    <button class="btn btn-secondary btn-sm" onclick="app.toggleExportDropdown()" title="Export Document">
+                        <i class="fa-solid fa-download"></i> Export <i class="fa-solid fa-chevron-down" style="font-size: 0.65rem;"></i>
+                    </button>
+                    <div class="dropdown-menu" id="exportDropdown" style="right: 0; top: 2.2rem; width: 170px;">
+                        <div class="user-option" onclick="editor.exportAs('md')"><i class="fa-brands fa-markdown" style="width: 20px;"></i> Markdown (.md)</div>
+                        <div class="user-option" onclick="editor.exportAs('html')"><i class="fa-solid fa-code" style="width: 20px;"></i> HTML (.html)</div>
+                        <div class="user-option" onclick="editor.exportAs('txt')"><i class="fa-solid fa-file-lines" style="width: 20px;"></i> Plain Text (.txt)</div>
+                        <div class="user-option" onclick="window.print()"><i class="fa-solid fa-print" style="width: 20px;"></i> Print / PDF</div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary btn-sm" id="shareDocBtn" onclick="sharing.openShareModal()">
+                    <i class="fa-solid fa-user-plus"></i> Share
+                </button>
+            </div>
+        </header>
+
+        <!-- Readonly Banner -->
+        <div id="readOnlyBanner" class="readonly-banner" style="display: none;">
+            <i class="fa-solid fa-eye"></i> <span><strong>View Only:</strong> You have read-only access to this document.</span>
+        </div>
+
+        <!-- Google Docs Formatting Toolbar -->
+        <div class="editor-toolbar" id="editorToolbar">
+            <div class="toolbar-group">
+                <button class="tool-btn" onclick="editor.exec('undo')" title="Undo (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button>
+                <button class="tool-btn" onclick="editor.exec('redo')" title="Redo (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button>
+                <button class="tool-btn" onclick="window.print()" title="Print"><i class="fa-solid fa-print"></i></button>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <div class="toolbar-group">
+                <select class="tool-select" id="formatBlockSelect" onchange="editor.setFormatBlock(this.value)">
+                    <option value="p">Normal text</option>
+                    <option value="h1">Heading 1</option>
+                    <option value="h2">Heading 2</option>
+                    <option value="h3">Heading 3</option>
+                    <option value="blockquote">Quote</option>
+                    <option value="pre">Code Block</option>
+                </select>
+
+                <select class="tool-select" id="fontFamilySelect" onchange="editor.setFontFamily(this.value)">
+                    <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">Sans-Serif (System)</option>
+                    <option value="Georgia, serif">Serif (Georgia)</option>
+                    <option value="'Courier New', Courier, monospace">Monospace</option>
+                    <option value="Arial, Helvetica, sans-serif">Arial</option>
+                </select>
+
+                <select class="tool-select" id="fontSizeSelect" onchange="editor.setFontSize(this.value)">
+                    <option value="3">12 pt</option>
+                    <option value="4">14 pt</option>
+                    <option value="5">18 pt</option>
+                    <option value="6">24 pt</option>
+                    <option value="7">32 pt</option>
+                </select>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <div class="toolbar-group">
+                <button class="tool-btn" id="btnBold" onclick="editor.exec('bold')" title="Bold (Ctrl+B)"><i class="fa-solid fa-bold"></i></button>
+                <button class="tool-btn" id="btnItalic" onclick="editor.exec('italic')" title="Italic (Ctrl+I)"><i class="fa-solid fa-italic"></i></button>
+                <button class="tool-btn" id="btnUnderline" onclick="editor.exec('underline')" title="Underline (Ctrl+U)"><i class="fa-solid fa-underline"></i></button>
+                <button class="tool-btn" id="btnStrike" onclick="editor.exec('strikeThrough')" title="Strikethrough"><i class="fa-solid fa-strikethrough"></i></button>
+                
+                <label class="tool-btn" title="Text color" style="cursor: pointer;">
+                    <i class="fa-solid fa-font" style="border-bottom: 3px solid #2563eb;"></i>
+                    <input type="color" onchange="editor.setTextColor(this.value)" style="display: none;">
+                </label>
+
+                <label class="tool-btn" title="Highlight color" style="cursor: pointer;">
+                    <i class="fa-solid fa-highlighter" style="color: #f59e0b;"></i>
+                    <input type="color" value="#fef08a" onchange="editor.setHighlightColor(this.value)" style="display: none;">
+                </label>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <div class="toolbar-group">
+                <button class="tool-btn" onclick="editor.exec('justifyLeft')" title="Align Left"><i class="fa-solid fa-align-left"></i></button>
+                <button class="tool-btn" onclick="editor.exec('justifyCenter')" title="Align Center"><i class="fa-solid fa-align-center"></i></button>
+                <button class="tool-btn" onclick="editor.exec('justifyRight')" title="Align Right"><i class="fa-solid fa-align-right"></i></button>
+                <button class="tool-btn" onclick="editor.exec('justifyFull')" title="Justify"><i class="fa-solid fa-align-justify"></i></button>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <div class="toolbar-group">
+                <button class="tool-btn" onclick="editor.exec('insertUnorderedList')" title="Bulleted List"><i class="fa-solid fa-list-ul"></i></button>
+                <button class="tool-btn" onclick="editor.exec('insertOrderedList')" title="Numbered List"><i class="fa-solid fa-list-ol"></i></button>
+                <button class="tool-btn" onclick="editor.insertChecklist()" title="Checklist"><i class="fa-solid fa-square-check"></i></button>
+            </div>
+
+            <div class="toolbar-divider"></div>
+
+            <div class="toolbar-group">
+                <button class="tool-btn" onclick="editor.insertLink()" title="Insert Link"><i class="fa-solid fa-link"></i></button>
+                <button class="tool-btn" onclick="editor.insertImagePrompt()" title="Insert Image"><i class="fa-solid fa-image"></i></button>
+                <button class="tool-btn" onclick="editor.insertTable()" title="Insert Table"><i class="fa-solid fa-table"></i></button>
+                <button class="tool-btn" onclick="editor.exec('insertHorizontalRule')" title="Horizontal Divider"><i class="fa-solid fa-minus"></i></button>
+                <button class="tool-btn" onclick="editor.exec('removeFormat')" title="Clear Formatting"><i class="fa-solid fa-text-slash"></i></button>
+            </div>
+        </div>
+
+        <!-- Editor Workspace (Outline + Canvas + Drawers) -->
+        <div class="editor-workspace">
+            <!-- Outline Panel -->
+            <aside class="outline-panel active" id="outlinePanel">
+                <div class="outline-header">Document Outline</div>
+                <ul class="outline-list" id="outlineList"></ul>
+            </aside>
+
+            <!-- Canvas Viewport -->
+            <main class="document-viewport" id="viewportArea">
+                <div id="documentEditor" class="document-paper" contenteditable="true" spellcheck="true"></div>
+                <button id="floatingCommentBtn" class="floating-comment-btn" onclick="comments.openCommentFromSelection()">
+                    <i class="fa-solid fa-comment-medical"></i> Add Comment
+                </button>
+            </main>
+
+            <!-- Drawers -->
+            <aside class="side-drawer" id="commentsDrawer">
+                <div class="drawer-header">
+                    <h4><i class="fa-solid fa-comments"></i> Comments (<span id="commentsCountText">0</span>)</h4>
+                    <button class="modal-close-btn" onclick="app.closeDrawers()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="drawer-content">
+                    <div style="margin-bottom: 1rem;">
+                        <textarea id="newCommentInput" placeholder="Add a document comment..." rows="3" style="width:100%; padding:0.6rem; border:1px solid var(--border-color); border-radius:var(--radius-md); font-size:0.85rem; resize:vertical;"></textarea>
+                        <div style="display:flex; justify-content:flex-end; margin-top:0.4rem;">
+                            <button class="btn btn-primary btn-sm" onclick="comments.submitNewComment()"><i class="fa-solid fa-paper-plane"></i> Post Comment</button>
+                        </div>
+                    </div>
+                    <div id="commentsList"></div>
+                </div>
+            </aside>
+
+            <aside class="side-drawer" id="attachmentsDrawer">
+                <div class="drawer-header">
+                    <h4><i class="fa-solid fa-paperclip"></i> Attachments</h4>
+                    <button class="modal-close-btn" onclick="app.closeDrawers()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="drawer-content">
+                    <div style="border: 2px dashed var(--border-color); border-radius: var(--radius-md); padding: 1.25rem; text-align: center; margin-bottom: 1rem;">
+                        <input type="file" id="attachmentFileInput" onchange="fileHandler.handleAttachmentUpload(this.files[0])" style="display: none;">
+                        <i class="fa-solid fa-cloud-arrow-up" style="font-size: 1.8rem; color: var(--primary); margin-bottom: 0.5rem;"></i>
+                        <p style="font-size: 0.85rem; font-weight: 600;">Upload document attachment</p>
+                        <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem;">PDF, DOCX, PNG, JPG, ZIP</p>
+                        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('attachmentFileInput').click()">Browse Files</button>
+                    </div>
+                    <div id="attachmentsList"></div>
+                </div>
+            </aside>
+
+            <aside class="side-drawer" id="versionsDrawer">
+                <div class="drawer-header">
+                    <h4><i class="fa-solid fa-clock-rotate-left"></i> Version History</h4>
+                    <button class="modal-close-btn" onclick="app.closeDrawers()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="drawer-content">
+                    <div style="margin-bottom: 1rem;">
+                        <button class="btn btn-secondary btn-sm" style="width: 100%;" onclick="editor.createManualSnapshot()">
+                            <i class="fa-solid fa-bookmark"></i> Save Current Snapshot
+                        </button>
+                    </div>
+                    <div id="versionsList"></div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Status Footer -->
+        <footer class="editor-status-footer">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <button class="btn-sm" style="background:none; border:none; cursor:pointer; color:var(--text-muted);" onclick="app.toggleOutline()">
+                    <i class="fa-solid fa-list-tree"></i> Toggle Outline
+                </button>
+                <span id="wordStats">0 words &bull; 0 characters</span>
+            </div>
+            <div>
+                <span id="readingTime">Reading time: &lt; 1 min</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- SHARE MODAL -->
+    <div class="modal-overlay" id="shareModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Share "<span id="shareModalDocTitle">Document</span>"</h3>
+                <button class="modal-close-btn" onclick="sharing.closeShareModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div style="background: var(--bg-subtle); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span style="font-size: 0.85rem; font-weight: 600;"><i class="fa-solid fa-globe"></i> General Access</span>
+                        <select id="publicAccessSelect" class="tool-select" style="background: white; border: 1px solid var(--border-color);" onchange="sharing.updatePublicAccess(this.value)">
+                            <option value="restricted">Restricted (Only added members)</option>
+                            <option value="viewer">Anyone with link (Viewer)</option>
+                            <option value="editor">Anyone with link (Editor)</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="shareLinkInput" readonly style="flex:1; padding:0.4rem 0.6rem; border:1px solid var(--border-color); border-radius:var(--radius-sm); font-size:0.8rem; background:white;">
+                        <button class="btn btn-secondary btn-sm" onclick="sharing.copyShareLink()"><i class="fa-solid fa-copy"></i> Copy</button>
+                    </div>
+                </div>
+
+                <div id="addCollaboratorSection" style="margin-bottom: 1.25rem;">
+                    <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 0.4rem;">Add Team Member</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <select id="inviteUserSelect" class="tool-select" style="flex: 1; background: white; border: 1px solid var(--border-color); padding: 0.5rem;"></select>
+                        <select id="inviteRoleSelect" class="tool-select" style="width: 100px; background: white; border: 1px solid var(--border-color); padding: 0.5rem;">
+                            <option value="viewer">Viewer</option>
+                            <option value="editor">Editor</option>
+                        </select>
+                        <button class="btn btn-primary btn-sm" onclick="sharing.inviteUser()"><i class="fa-solid fa-plus"></i> Add</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.6rem;">People with access</label>
+                    <div id="collaboratorsList" style="max-height: 200px; overflow-y: auto;"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="sharing.closeShareModal()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FILE IMPORT MODAL -->
+    <div class="modal-overlay" id="importModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-file-arrow-up"></i> Import Document</h3>
+                <button class="modal-close-btn" onclick="fileHandler.closeImportModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="drop-zone" id="fileDropZone" style="border: 2px dashed #3b82f6; background: #eff6ff; border-radius: var(--radius-lg); padding: 2.5rem 1.5rem; text-align: center; cursor: pointer;">
+                    <input type="file" id="importFileInput" accept=".docx,.md,.markdown,.txt,.html,.htm" onchange="fileHandler.handleFileSelect(this.files[0])" style="display: none;">
+                    <i class="fa-solid fa-file-word" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 0.75rem;"></i>
+                    <h4 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.35rem;">Drag & drop your document file here</h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Supports Microsoft Word (.docx), Markdown (.md), Plain Text (.txt), and HTML</p>
+                    <button class="btn btn-primary btn-sm" onclick="document.getElementById('importFileInput').click()">Browse Computer</button>
+                </div>
+
+                <div id="importOptionsGroup" style="margin-top: 1.25rem;">
+                    <label style="font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.5rem;">Import Behavior</label>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <label style="font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="radio" name="importTarget" value="new" checked id="importAsNewRadio">
+                            <span>Create as a <strong>New Document</strong></span>
+                        </label>
+                        <label style="font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="radio" name="importTarget" value="insert" id="importAsInsertRadio">
+                            <span>Insert content into <strong>Current Active Document</strong></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Client Scripts -->
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/editor.js"></script>
+    <script src="/static/js/sharing.js"></script>
+    <script src="/static/js/file-handler.js"></script>
+    <script src="/static/js/comments.js"></script>
+    <script src="/static/js/realtime.js"></script>
+</body>
+</html>
